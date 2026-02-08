@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>¿Quieres ser mi San Valentín? 💘</title>
+  <style>
+    :root{
+      --bg1:#ffdde1; --bg2:#ee9ca7; --card:#ffffffcc;
+      --text:#2b2b2b; --yes:#22c55e; --no:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh; display:grid; place-items:center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, var(--bg1), var(--bg2));
+      color:var(--text);
+      overflow:hidden;
+    }
+    .card{
+      width:min(720px, 92vw);
+      padding:28px;
+      border-radius:24px;
+      background:var(--card);
+      box-shadow: 0 20px 60px rgba(0,0,0,.18);
+      backdrop-filter: blur(8px);
+      position:relative;
+      text-align:center;
+    }
+    h1{margin:0 0 10px; font-size:clamp(28px, 4vw, 44px)}
+    p{margin:6px 0 18px; font-size:clamp(16px, 2.2vw, 20px)}
+    .buttons{
+      display:flex; gap:14px; justify-content:center; flex-wrap:wrap;
+      margin-top:18px;
+    }
+    button{
+      border:0; padding:14px 22px; border-radius:999px;
+      font-size:18px; font-weight:700; cursor:pointer;
+      transition: transform .12s ease, filter .12s ease;
+      box-shadow: 0 10px 18px rgba(0,0,0,.12);
+    }
+    button:hover{transform: translateY(-2px); filter:brightness(1.03)}
+    #yesBtn{background:var(--yes); color:white}
+    #noBtn{background:var(--no); color:white; position:relative}
+    .hint{opacity:.85}
+    .status{
+      margin-top:14px;
+      min-height:28px;
+      font-weight:700;
+    }
+
+    /* Overlay celebración */
+    #celebration{
+      position:fixed; inset:0;
+      display:none; place-items:center;
+      background: rgba(0,0,0,.35);
+      z-index:10;
+    }
+    .modal{
+      width:min(760px, 92vw);
+      border-radius:24px;
+      background:#ffffffee;
+      box-shadow: 0 20px 70px rgba(0,0,0,.25);
+      padding:20px 18px 14px;
+      text-align:center;
+      position:relative;
+      overflow:hidden;
+    }
+    .modal h2{margin:8px 0 4px; font-size:clamp(26px, 4vw, 40px)}
+    .modal p{margin:0 0 10px}
+    .close{
+      margin-top:8px;
+      background:#111827; color:white;
+      padding:12px 18px;
+      border-radius:999px;
+      font-size:16px;
+    }
+
+    /* Canvas fuegos */
+    canvas{
+      position:fixed; inset:0;
+      z-index:9;
+      display:none;
+    }
+
+    /* Corazoncito flotante */
+    .heart{
+      position:absolute;
+      left:50%; top:-10%;
+      font-size:24px;
+      animation: floatDown linear forwards;
+      opacity:.9;
+      pointer-events:none;
+    }
+    @keyframes floatDown{
+      to{ transform: translate(var(--dx), 120vh) rotate(360deg); opacity:0.1; }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="fireworks"></canvas>
+
+  <div class="card" id="mainCard">
+    <h1>¿Quieres ser mi San Valentín? 💘</h1>
+    <p class="hint">Prometo hacerte reír, cuidarte y celebrarte bonito 🥰</p>
+
+    <div class="buttons">
+      <button id="yesBtn">SÍ ✅</button>
+      <button id="noBtn">NO 😅</button>
+    </div>
+
+    <div class="status" id="status"></div>
+  </div>
+
+  <div id="celebration">
+    <div class="modal">
+      <h2>¡SÍIIII! 🎉💖</h2>
+      <p>Sabía que dirías que sí 😍</p>
+      <button class="close" id="closeBtn">Cerrar</button>
+    </div>
+  </div>
+
+  <script>
+    const yesBtn = document.getElementById("yesBtn");
+    const noBtn = document.getElementById("noBtn");
+    const statusEl = document.getElementById("status");
+    const celebration = document.getElementById("celebration");
+    const closeBtn = document.getElementById("closeBtn");
+
+    // Frases para insistir
+    const noPrompts = [
+      "¿Segura? 🥺",
+      "¿Segurísima? 😳",
+      "Piénsalo bien... 💘",
+      "Yo creo que querías decir que SÍ 😄",
+      "Última oportunidad... ¿segura? 🙈",
+      "Ok, pero me rompes el corazón 😭 ¿segura?"
+    ];
+    let noCount = 0;
+
+    // Hacer el NO cada vez más difícil (se mueve)
+    function moveNoButton() {
+      const card = document.getElementById("mainCard");
+      const rect = card.getBoundingClientRect();
+      const btnRect = noBtn.getBoundingClientRect();
+
+      // límites dentro de la card
+      const padding = 20;
+      const maxX = rect.width - btnRect.width - padding;
+      const maxY = rect.height - btnRect.height - padding;
+
+      // posición aleatoria
+      const x = Math.max(padding, Math.random() * maxX);
+      const y = Math.max(padding, Math.random() * maxY);
+
+      noBtn.style.position = "absolute";
+      noBtn.style.left = x + "px";
+      noBtn.style.top = y + "px";
+      card.style.position = "relative";
+    }
+
+    // Corazones flotando
+    function spawnHearts(amount = 18) {
+      for (let i = 0; i < amount; i++) {
+        const h = document.createElement("div");
+        h.className = "heart";
+        h.textContent = "💖";
+        const size = 18 + Math.random() * 26;
+        h.style.fontSize = size + "px";
+        h.style.left = (Math.random() * 100) + "vw";
+        h.style.setProperty("--dx", (Math.random() * 120 - 60) + "px");
+        h.style.animationDuration = (2.8 + Math.random() * 2.5) + "s";
+        document.body.appendChild(h);
+        setTimeout(() => h.remove(), 6000);
+      }
+    }
+
+    // ==== FUEGOS ARTIFICIALES (canvas simple) ====
+    const canvas = document.getElementById("fireworks");
+    const ctx = canvas.getContext("2d");
+    let W, H;
+    function resize() {
+      W = canvas.width = window.innerWidth * devicePixelRatio;
+      H = canvas.height = window.innerHeight * devicePixelRatio;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const particles = [];
+    function rand(min, max){ return Math.random() * (max - min) + min; }
+
+    function createBurst(x, y) {
+      const count = 90;
+      for (let i = 0; i < count; i++) {
+        const angle = rand(0, Math.PI * 2);
+        const speed = rand(2, 8) * devicePixelRatio;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: rand(40, 90),
+          size: rand(1.2, 2.8) * devicePixelRatio,
+          alpha: 1
+        });
+      }
+    }
+
+    function stepFireworks() {
+      ctx.clearRect(0, 0, W, H);
+      // fondo sutil
+      ctx.fillStyle = "rgba(0,0,0,0.12)";
+      ctx.fillRect(0, 0, W, H);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vy += 0.06 * devicePixelRatio; // gravedad
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 1;
+        p.alpha = Math.max(0, p.life / 90);
+
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(255,255,255,${p.alpha})`;
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      if (particles.length > 0) {
+        requestAnimationFrame(stepFireworks);
+      } else {
+        canvas.style.display = "none";
+      }
+    }
+
+    function launchCelebration() {
+      celebration.style.display = "grid";
+      canvas.style.display = "block";
+
+      // varios estallidos
+      for (let i = 0; i < 7; i++) {
+        setTimeout(() => {
+          createBurst(
+            rand(0.2, 0.8) * W,
+            rand(0.2, 0.6) * H
+          );
+          if (i === 0) requestAnimationFrame(stepFireworks);
+        }, i * 220);
+      }
+
+      spawnHearts(26);
+    }
+
+    // Eventos
+    yesBtn.addEventListener("click", () => {
+      statusEl.textContent = "¡Sabía que sí! 😍";
+      launchCelebration();
+    });
+
+    noBtn.addEventListener("click", () => {
+      statusEl.textContent = noPrompts[Math.min(noCount, noPrompts.length - 1)];
+      noCount++;
+
+      // cada vez lo hace más difícil
+      moveNoButton();
+
+      // después de varios NO, el SÍ se vuelve más grande (cute pero efectivo)
+      if (noCount >= 3) {
+        const scale = 1 + Math.min(0.6, (noCount - 2) * 0.12);
+        yesBtn.style.transform = `scale(${scale})`;
+      }
+
+      // opcional: si llega a muchas veces, cambia el texto del NO
+      if (noCount >= 6) noBtn.textContent = "¿NO? 😵‍💫";
+    });
+
+    // también se mueva cuando intentan pasar el mouse (en compu)
+    noBtn.addEventListener("mouseenter", () => {
+      if (noCount >= 1) moveNoButton();
+    });
+
+    closeBtn.addEventListener("click", () => {
+      celebration.style.display = "none";
+      statusEl.textContent = "💖";
+    });
+
+    // cerrar tocando el fondo
+    celebration.addEventListener("click", (e) => {
+      if (e.target === celebration) celebration.style.display = "none";
+    });
+  </script>
+</body>
+</html>
